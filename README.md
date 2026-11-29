@@ -1,63 +1,81 @@
-# Task API — uniform course starter (v1)
+# Task API — Midterm (From Code to Green CI)
 
-This is the **starting point**, not a complete midterm solution. Work in pairs; preserve commit/PR evidence.
+A small task-management REST API (FastAPI + SQLAlchemy) with the DevOps layer on
+top: tests, lint, CI, a Dockerfile, and a Docker Compose stack with PostgreSQL.
 
 ## Prerequisites
-Python 3.11+; Git; Ubuntu on WSL2 or Linux; Docker for later assignment steps.
-Run all shell commands from the project root in Ubuntu; use VS Code for editing.
+- Python 3.11+
+- Git
+- Ubuntu on WSL2 / Linux / macOS
+- Docker (for the Docker and Compose steps)
 
-## First run (Ubuntu terminal)
+Run shell commands from the project root.
+
+## 1. First run (local, SQLite)
 ```bash
-cd task-api-starter
 python3 -m venv .venv
 source .venv/bin/activate
 python -m pip install -r requirements-dev.txt
 python -m uvicorn app.main:app --reload
 ```
-Visit http://127.0.0.1:8000/docs and http://127.0.0.1:8000/health .
-First run creates `data/tasks.db` (SQLite). Stop server with Ctrl+C.
+Open http://127.0.0.1:8000/docs and http://127.0.0.1:8000/health .
+First run creates `data/tasks.db` (SQLite). Stop with Ctrl+C.
 
-## Seed data (optional)
-In a *second* terminal inside the root, with venv active:
-```bash
-python -m app.seed
-```
-Seed is idempotent based on title; repeats do not add duplicates.
+Optional seed data (second terminal, venv active): `python -m app.seed`.
 
-## Test / lint (baseline only)
+## 2. Tests & Lint
 ```bash
 python -m pytest -v
 python -m ruff check .
 ```
-There are only **two smoke tests**. You must add >=4 meaningful tests for M3.
 
-## API examples (server must be running)
+## 3. Docker build & run (SQLite)
 ```bash
-curl -i http://127.0.0.1:8000/health
+docker build -t task-api:local .
+docker run --rm -p 8000:8000 task-api:local
+curl -i http://127.0.0.1:8000/health      # -> 200 {"status":"ok"}
+```
+
+## 4. Docker Compose (API + PostgreSQL)
+```bash
+cp .env.example .env        # then edit the POSTGRES_* values
+docker compose up -d --build
+docker compose ps           # db should become "healthy"
+
+# Persistence check:
+curl -i -X POST http://127.0.0.1:8000/tasks \
+  -H 'Content-Type: application/json' -d '{"title":"Persist me"}'
+curl -i http://127.0.0.1:8000/tasks       # task is listed
+
+docker compose down         # no -v, so the volume (data) survives
+docker compose up -d
+curl -i http://127.0.0.1:8000/tasks       # task is STILL there
+```
+`docker compose down -v` deletes the named volume and all data — do not use it
+during the persistence check.
+
+## 5. API examples
+```bash
 curl -i http://127.0.0.1:8000/tasks
 curl -i -X POST http://127.0.0.1:8000/tasks -H 'Content-Type: application/json' -d '{"title":"Review PR"}'
 curl -i -X PATCH http://127.0.0.1:8000/tasks/1 -H 'Content-Type: application/json' -d '{"status":"done"}'
 curl -i -X DELETE http://127.0.0.1:8000/tasks/1
 ```
-`PATCH` and `DELETE` on id 1 work only if id 1 exists. Check IDs via GET /tasks.
+See `docs/API_SPEC.md` for the full contract.
 
-## PostgreSQL option
-You must run a PostgreSQL service **separately** (later via Compose in the assignment).
-Set `DATABASE_URL` in Ubuntu shell before starting app:
-```bash
-export DATABASE_URL='postgresql+psycopg://taskuser:YOUR_PASSWORD@localhost:5432/taskdb'
-python -m uvicorn app.main:app --reload
-```
-Host `localhost` is suitable when PostgreSQL is accessible at that address from the running process. **Inside an API Compose container, use the PostgreSQL service name** (e.g., `db`) as the host; `localhost` points back to the API container. Never commit credentials or `.env`.
+## 6. Troubleshooting
+- **ModuleNotFoundError** — activate venv, install requirements, run from the project root.
+- **Port busy** — stop the earlier server (Ctrl+C) or use `--port 8001`.
+- **Container runs but not reachable** — uvicorn must bind `0.0.0.0` and the port must be mapped with `-p` (see failure F3).
+- **API can't connect to DB in Compose** — host must be the service name `db`, and `db` must be healthy (see failure F4).
+- **Data lost after restart** — a named volume is required; and don't run `down -v`.
+- **404 on PATCH/DELETE** — the id does not exist; create a task first and check ids via `GET /tasks`.
 
-## Assignment work deliberately NOT provided
-No Dockerfile, no `compose.yaml`, no GitHub Actions workflow, and no completed PR/review history. Students create these and document E1–E6.
+## 7. Clone-clean check
+Everything above was verified from a fresh `git clone` following only this README.
 
-## Common problems
-- `ModuleNotFoundError`: activate venv, install requirements, run from project root.
-- DB file error: ensure `data/` exists and working directory is the repository root.
-- Port busy: stop earlier server (`Ctrl+C`) or choose another port (`--port 8001`).
-- PostgreSQL connection refused: DB server not running/URL/host/port incorrect; SQLite works without PostgreSQL.
-- `404` on update/delete: ID does not exist; create a task first.
-
-Refer to `docs/API_SPEC.md` and `evidence/MIDTERM_EVIDENCE.md`.
+## Project docs
+- `docs/API_SPEC.md` — API contract
+- `docs/ENGINEERING_DECISIONS.md` — why each DevOps choice was made
+- `evidence/MIDTERM_EVIDENCE.md` — E1–E6 evidence and F1–F4 experiments
+- `AI_USAGE.md` — AI assistance log
