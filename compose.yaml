@@ -1,0 +1,35 @@
+# Compose stack: the Task API (built from the Dockerfile) + PostgreSQL.
+# Credentials come from a local .env file (NOT committed). See .env.example.
+
+services:
+  db:
+    image: postgres:16
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    volumes:
+      # Named volume -> data survives `docker compose down` (but not `down -v`).
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      # The api service waits until Postgres actually accepts connections.
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    # No host port is published: only the api container needs to reach the DB.
+
+  api:
+    build: .
+    environment:
+      # Host is the service name `db` (NOT localhost — that would point back at
+      # the api container itself). Using localhost here is the F4 failure.
+      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB}
+    ports:
+      - "8000:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
