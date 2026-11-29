@@ -28,3 +28,8 @@ jobs:
 
       - name: Test (pytest)
         run: python -m pytest -v
+
+      # Build the image so we know the Dockerfile stays valid. Build only —
+      # we do NOT push to any registry (no Docker Hub needed for the midterm).
+      - name: Docker build smoke check
+        run: docker build -t task-api:ci .
