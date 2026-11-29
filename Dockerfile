@@ -11,8 +11,8 @@ WORKDIR /app
 # re-run only when requirements.txt changes — not on every code edit.
 # (Copying code before installing, or RUN pip install before COPY requirements,
 # breaks the build/cache: this is the F2 failure.)
-RUN pip install --no-cache-dir -r requirements.txt
 COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
 
 # Now copy the application code.
 COPY app ./app
