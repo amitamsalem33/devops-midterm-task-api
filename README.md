@@ -11,6 +11,12 @@ top: tests, lint, CI, a Dockerfile, and a Docker Compose stack with PostgreSQL.
 
 Run shell commands from the project root.
 
+## 0. Get the code
+```bash
+git clone https://github.com/amitamsalem33/devops-midterm-task-api.git
+cd devops-midterm-task-api
+```
+
 ## 1. First run (local, SQLite)
 ```bash
 python3 -m venv .venv
@@ -40,7 +46,7 @@ curl -i http://127.0.0.1:8000/health      # -> 200 {"status":"ok"}
 ```bash
 cp .env.example .env        # then edit the POSTGRES_* values
 docker compose up -d --build
-docker compose ps           # db should become "healthy"
+docker compose ps           # db should become "healthy", api "Up" (give it ~5 s)
 
 # Persistence check:
 curl -i -X POST http://127.0.0.1:8000/tasks \
@@ -69,10 +75,16 @@ See `docs/API_SPEC.md` for the full contract.
 - **Container runs but not reachable** — uvicorn must bind `0.0.0.0` and the port must be mapped with `-p` (see failure F3).
 - **API can't connect to DB in Compose** — host must be the service name `db`, and `db` must be healthy (see failure F4).
 - **Data lost after restart** — a named volume is required; and don't run `down -v`.
+- **`curl: (52) Empty reply` right after `compose up`** — the api container is still starting; wait a few seconds (or until `curl /health` answers) and retry.
+- **`docker rmi` says the image is in use** — a stopped container still references it: `docker rm -f <container>` first.
 - **404 on PATCH/DELETE** — the id does not exist; create a task first and check ids via `GET /tasks`.
 
 ## 7. Clone-clean check
-Everything above was verified from a fresh `git clone` following only this README.
+On 2026-11-30 (Orios18) a fresh `git clone` into an empty folder was run following only
+this README: sections 1–2 inside a clean `python:3.11` Linux container (11 tests passed,
+ruff clean, `/health` OK), section 3 (`docker build` + `run` → `/health` 200) and section 4
+(Compose: db healthy → POST → `down` → `up` → task still there). Details in
+`evidence/MIDTERM_EVIDENCE.md`.
 
 ## Project docs
 - `docs/API_SPEC.md` — API contract
